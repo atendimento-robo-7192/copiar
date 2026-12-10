@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>2FA</title>
+<style>
+:root{color-scheme:light dark;--bg:#f6f6f5;--card:#fff;--line:#e4e4e2;--text:#1a1a1a;--muted:#6b6b6b;--bar:#1a1a1a;--erro:#b42318}
+@media (prefers-color-scheme:dark){:root{--bg:#141414;--card:#1c1c1c;--line:#2e2e2e;--text:#ededed;--muted:#9a9a9a;--bar:#ededed;--erro:#f97066}}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:flex;justify-content:center;align-items:flex-start;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:72px 16px}
+main{width:100%;max-width:380px;display:flex;flex-direction:column;gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 20px 16px}
+.rot{font-size:13px;color:var(--muted);margin:0 0 6px}
+.linha{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.cod{font:500 36px/1.15 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.04em;cursor:pointer;user-select:all;white-space:nowrap}
+.cod span+span{margin-left:.35em}
+button{font:inherit;font-size:14px;padding:7px 14px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--text);cursor:pointer}
+button:hover{border-color:var(--muted)}
+.tempo{margin-top:16px;height:2px;background:var(--line);border-radius:2px;overflow:hidden}
+.tempo i{display:block;height:100%;width:100%;background:var(--bar);transform-origin:left center}
+.seg{font-size:12px;color:var(--muted);margin-top:6px}
+form{display:flex;flex-direction:column;gap:10px}
+input{font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--text);width:100%}
+.erro{color:var(--erro);font-size:13px;margin:0}
+.dica{font-size:13px;color:var(--muted);margin:0}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+(function () {
+  'use strict';
+  var PERIODO = 30, DIGITOS = 6;
+  var app = document.getElementById('app');
+  var itens = [];
+
+  function limpar(txt) {
+    txt = String(txt || '').trim();
+    if (/^otpauth:\/\//i.test(txt)) {
+      var m = txt.match(/[?&]secret=([^&]+)/i);
+      txt = m ? decodeURIComponent(m[1]) : '';
+    }
+    return txt.replace(/[\s=-]/g, '').toUpperCase();
+  }
+
+  function base32(txt) {
+    var abc = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567', bits = 0, valor = 0, saida = [];
+    if (!txt) return null;
+    for (var i = 0; i < txt.length; i++) {
+      var p = abc.indexOf(txt.charAt(i));
+      if (p < 0) return null;
+      valor = (valor << 5) | p; bits += 5;
+      if (bits >= 8) { saida.push((valor >>> (bits - 8)) & 255); bits -= 8; }
+    }
+    return saida.length ? new Uint8Array(saida) : null;
+  }
+
+  function sha1(dados) {
+    var n = dados.length, total = ((n + 9 + 63) >> 6) << 6, m = new Uint8Array(total);
+    m.set(dados); m[n] = 128;
+    var bitsAlto = Math.floor(n / 0x20000000), bitsBaixo = (n * 8) >>> 0;
+    m[total - 8] = bitsAlto >>> 24; m[total - 7] = bitsAlto >>> 16; m[total - 6] = bitsAlto >>> 8; m[total - 5] = bitsAlto;
+    m[total - 4] = bitsBaixo >>> 24; m[total - 3] = bitsBaixo >>> 16; m[total - 2] = bitsBaixo >>> 8; m[total - 1] = bitsBaixo;
+    var h0 = 0x67452301, h1 = 0xEFCDAB89, h2 = 0x98BADCFE, h3 = 0x10325476, h4 = 0xC3D2E1F0, w = new Int32Array(80);
+    for (var b = 0; b < total; b += 64) {
+      for (var t = 0; t < 16; t++) w[t] = (m[b + t * 4] << 24) | (m[b + t * 4 + 1] << 16) | (m[b + t * 4 + 2] << 8) | m[b + t * 4 + 3];
+      for (t = 16; t < 80; t++) { var x = w[t - 3] ^ w[t - 8] ^ w[t - 14] ^ w[t - 16]; w[t] = (x << 1) | (x >>> 31); }
+      var a = h0, bb = h1, c = h2, d = h3, e = h4;
+      for (t = 0; t < 80; t++) {
+        var f, k;
+        if (t < 20) { f = (bb & c) | (~bb & d); k = 0x5A827999; }
+        else if (t < 40) { f = bb ^ c ^ d; k = 0x6ED9EBA1; }
+        else if (t < 60) { f = (bb & c) | (bb & d) | (c & d); k = 0x8F1BBCDC; }
+        else { f = bb ^ c ^ d; k = 0xCA62C1D6; }
+        var tmp = (((a << 5) | (a >>> 27)) + f + e + k + w[t]) | 0;
+        e = d; d = c; c = (bb << 30) | (bb >>> 2); bb = a; a = tmp;
+      }
+      h0 = (h0 + a) | 0; h1 = (h1 + bb) | 0; h2 = (h2 + c) | 0; h3 = (h3 + d) | 0; h4 = (h4 + e) | 0;
+    }
+    var out = new Uint8Array(20), hs = [h0, h1, h2, h3, h4];
+    for (var i = 0; i < 5; i++) { out[i * 4] = hs[i] >>> 24; out[i * 4 + 1] = hs[i] >>> 16; out[i * 4 + 2] = hs[i] >>> 8; out[i * 4 + 3] = hs[i]; }
+    return out;
+  }
+
+  function hmac(chave, msg) {
+    if (chave.length > 64) chave = sha1(chave);
+    var ipad = new Uint8Array(64 + msg.length), opad = new Uint8Array(84);
+    for (var i = 0; i < 64; i++) { var c = i < chave.length ? chave[i] : 0; ipad[i] = c ^ 0x36; opad[i] = c ^ 0x5c; }
+    ipad.set(msg, 64);
+    opad.set(sha1(ipad), 64);
+    return sha1(opad);
+  }
+
+  function codigo(chave, contador) {
+    var msg = new Uint8Array(8), alto = Math.floor(contador / 0x100000000), baixo = contador >>> 0;
+    msg[0] = alto >>> 24; msg[1] = alto >>> 16; msg[2] = alto >>> 8; msg[3] = alto;
+    msg[4] = baixo >>> 24; msg[5] = baixo >>> 16; msg[6] = baixo >>> 8; msg[7] = baixo;
+    var h = hmac(chave, msg), o = h[19] & 15;
+    var bin = ((h[o] & 127) << 24) | (h[o + 1] << 16) | (h[o + 2] << 8) | h[o + 3];
+    return String(bin % Math.pow(10, DIGITOS)).padStart(DIGITOS, '0');
+  }
+
+  function copiar(texto, botao) {
+    function ok() {
+      if (!botao) return;
+      botao.textContent = 'Copiado';
+      clearTimeout(botao._t);
+      botao._t = setTimeout(function () { botao.textContent = 'Copiar'; }, 1500);
+    }
+    function reserva() {
+      var a = document.createElement('textarea');
+      a.value = texto; a.setAttribute('readonly', '');
+      a.style.position = 'absolute'; a.style.left = '-9999px';
+      document.body.appendChild(a); a.select();
+      try { document.execCommand('copy'); ok(); } catch (e) {}
+      document.body.removeChild(a);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(texto).then(ok, reserva);
+    else reserva();
+  }
+
+  function el(tag, cls, txt) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (txt != null) e.textContent = txt;
+    return e;
+  }
+
+  function formulario(erro) {
+    var card = el('div', 'card'), form = el('form');
+    var campo = el('input');
+    campo.type = 'text'; campo.autocomplete = 'off'; campo.spellcheck = false;
+    campo.placeholder = 'Cole a chave';
+    campo.setAttribute('aria-label', 'Chave');
+    var botao = el('button', null, 'Gerar código'); botao.type = 'submit';
+    form.appendChild(campo);
+    if (erro) form.appendChild(el('p', 'erro', erro));
+    form.appendChild(botao);
+    form.appendChild(el('p', 'dica', 'Depois de gerar, salve esta página nos favoritos. O link do favorito já guarda a chave.'));
+    form.addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var lista = campo.value.split(',').map(limpar).filter(Boolean);
+      if (!lista.length) return;
+      campo.value = '';
+      location.hash = lista.join(',');
+    });
+    card.appendChild(form);
+    app.appendChild(card);
+    campo.focus();
+  }
+
+  function montar() {
+    itens = [];
+    app.textContent = '';
+    var bruto = location.hash.slice(1);
+    try { bruto = decodeURIComponent(bruto); } catch (e) {}
+    var lista = bruto.split(',').map(limpar).filter(Boolean);
+    if (!lista.length) { formulario(); return; }
+    var invalidas = 0;
+    lista.forEach(function (txt) {
+      var chave = base32(txt);
+      if (!chave) { invalidas++; return; }
+      var card = el('div', 'card');
+      if (lista.length > 1) card.appendChild(el('p', 'rot', 'Chave final ' + txt.slice(-4)));
+      var linha = el('div', 'linha');
+      var cod = el('div', 'cod'); cod.title = 'Clique para copiar';
+      var botao = el('button', null, 'Copiar'); botao.type = 'button';
+      linha.appendChild(cod); linha.appendChild(botao);
+      var tempo = el('div', 'tempo'), barra = el('i'); tempo.appendChild(barra);
+      var seg = el('div', 'seg');
+      card.appendChild(linha); card.appendChild(tempo); card.appendChild(seg);
+      app.appendChild(card);
+      var item = { chave: chave, cod: cod, barra: barra, seg: seg, contador: -1, valor: '' };
+      cod.addEventListener('click', function () { copiar(item.valor, botao); });
+      botao.addEventListener('click', function () { copiar(item.valor, botao); });
+      itens.push(item);
+    });
+    if (invalidas && !itens.length) { app.textContent = ''; formulario('Chave inválida. Confira se copiou a chave inteira.'); return; }
+    if (invalidas) app.insertBefore(el('p', 'erro', invalidas === 1 ? 'Uma chave do link é inválida.' : invalidas + ' chaves do link são inválidas.'), app.firstChild);
+    atualizar();
+  }
+
+  function atualizar() {
+    var agora = Date.now() / 1000, contador = Math.floor(agora / PERIODO);
+    var resta = PERIODO - (agora % PERIODO);
+    itens.forEach(function (it) {
+      if (it.contador !== contador) {
+        it.contador = contador;
+        it.valor = codigo(it.chave, contador);
+        it.cod.textContent = '';
+        it.cod.appendChild(el('span', null, it.valor.slice(0, 3)));
+        it.cod.appendChild(el('span', null, it.valor.slice(3)));
+      }
+      it.barra.style.transform = 'scaleX(' + (resta / PERIODO).toFixed(3) + ')';
+      it.seg.textContent = 'Novo código em ' + Math.ceil(resta) + ' s';
+    });
+  }
+
+  window.addEventListener('hashchange', montar);
+  setInterval(atualizar, 250);
+  montar();
+})();
+</script>
+</body>
+</html>
