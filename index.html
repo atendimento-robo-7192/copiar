@@ -7,16 +7,28 @@
 <title>Copiar</title>
 <style>
 html,body{margin:0;padding:0;height:100%;background:transparent}
-body{display:flex;align-items:center;font-family:ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;-webkit-text-size-adjust:100%}
-.row{flex:1;min-width:0;display:none;align-items:center;gap:8px;box-sizing:border-box;min-height:42px;margin:0 1px;padding:5px 5px 5px 12px;background:#f7f6f3;border:1px solid rgba(55,53,47,.09);border-radius:6px}
-.row.ok{display:flex}
-.t{flex:1;min-width:0;font-size:13.5px;line-height:1.45;font-family:SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;color:#37352f;overflow-wrap:anywhere;word-break:break-all;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;-webkit-user-select:all;user-select:all}
-button{flex:none;height:30px;padding:0 13px;font-family:inherit;font-size:13px;font-weight:500;line-height:1;color:#37352f;background:#fff;border:1px solid rgba(55,53,47,.16);border-radius:5px;cursor:pointer;-webkit-appearance:none;appearance:none;-webkit-tap-highlight-color:transparent}
+body{font-family:ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI Variable Display","Segoe UI",Helvetica,"Apple Color Emoji",Arial,sans-serif,"Segoe UI Emoji","Segoe UI Symbol";color:rgb(44,44,43);-webkit-text-size-adjust:100%;-webkit-font-smoothing:antialiased}
+body.centro{display:flex;align-items:center}
+#item{display:none;width:100%;box-sizing:border-box;padding-top:2px}
+#item.ok{display:block}
+body.centro #item{padding-top:0}
+.lin{display:flex;align-items:flex-start;font-size:16px;line-height:24px}
+.mk{flex:none;width:24px;display:flex;justify-content:center;align-items:center;height:24px}
+.mk.bola::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.mk.num{font-size:16px}
+.tx{flex:1;min-width:0;padding-left:6px;overflow-wrap:anywhere}
+.box{display:flex;align-items:center;gap:8px;box-sizing:border-box;min-height:44px;padding:5px 5px 5px 12px;background:#f7f6f3;border:1px solid rgba(55,53,47,.09);border-radius:6px}
+.recuo{margin-left:30px}
+.lin + .box{margin-top:6px}
+.box + .lin{margin-top:6px}
+.t{flex:1;min-width:0;font-size:13.5px;line-height:1.45;font-family:SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;overflow-wrap:anywhere;word-break:break-all;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;-webkit-user-select:all;user-select:all}
+button{flex:none;height:32px;padding:0 13px;font-family:inherit;font-size:13px;font-weight:500;line-height:1;color:rgb(44,44,43);background:#fff;border:1px solid rgba(55,53,47,.16);border-radius:5px;cursor:pointer;-webkit-appearance:none;appearance:none;-webkit-tap-highlight-color:transparent}
 button:hover{background:#fbfbfa}
 button:active{background:#efefed}
+@media (max-width:420px){.t{font-size:12.5px}}
 @media (prefers-color-scheme:dark){
-.row{background:#252525;border-color:rgba(255,255,255,.08)}
-.t{color:rgba(255,255,255,.86)}
+body{color:rgba(255,255,255,.81)}
+.box{background:#252525;border-color:rgba(255,255,255,.08)}
 button{color:rgba(255,255,255,.86);background:#2f2f2f;border-color:rgba(255,255,255,.14)}
 button:hover{background:#363636}
 button:active{background:#3d3d3d}
@@ -24,25 +36,39 @@ button:active{background:#3d3d3d}
 </style>
 </head>
 <body>
-<div class="row" id="row"><span class="t" id="t"></span><button type="button" id="b">Copiar</button></div>
+<div id="item"></div>
 <script>
 (function(){
-  function ler(){
-    var h=location.hash.replace(/^#/,''), q=location.search.replace(/^\?/,'');
-    var fontes=[h,q];
+  function params(){
+    var o={}, fontes=[location.search.replace(/^\?/,''), location.hash.replace(/^#/,'')];
     for(var i=0;i<fontes.length;i++){
       var partes=fontes[i].split('&');
       for(var j=0;j<partes.length;j++){
-        if(partes[j].indexOf('t=')===0){
-          try{return decodeURIComponent(partes[j].slice(2).replace(/\+/g,'%20'))}catch(e){return ''}
-        }
+        var k=partes[j].indexOf('='); if(k<1) continue;
+        try{o[partes[j].slice(0,k)]=decodeURIComponent(partes[j].slice(k+1).replace(/\+/g,'%20'))}catch(e){}
       }
     }
-    return '';
+    return o;
   }
-  var texto=ler(), row=document.getElementById('row'), el=document.getElementById('t'), b=document.getElementById('b'), timer;
+  var p=params(), texto=p.t||'';
   if(!texto){return}
-  el.textContent=texto; el.title=texto; row.className='row ok';
+  var item=document.getElementById('item'), timer, b, el;
+  var temMarca = p.m!==undefined ? p.m!=='n' : !!p.l;
+  function linha(conteudo, marca){
+    var d=document.createElement('div'); d.className='lin';
+    if(marca!==null){var mk=document.createElement('span'); mk.className='mk'; if(marca==='•'){mk.className+=' bola'}else{mk.className+=' num'; mk.textContent=marca} d.appendChild(mk);}
+    else if(temMarca){d.className+=' recuo'}
+    var tx=document.createElement('span'); tx.className='tx'; tx.textContent=conteudo; if(marca===null){tx.style.paddingLeft=temMarca?'2px':'0'}
+    d.appendChild(tx); return d;
+  }
+  if(p.l){ item.appendChild(linha(p.l, temMarca ? (p.m && p.m!=='n' ? p.m : '•') : null)); }
+  var box=document.createElement('div'); box.className='box'+(temMarca?' recuo':'');
+  el=document.createElement('span'); el.className='t'; el.textContent=texto; el.title=texto;
+  b=document.createElement('button'); b.type='button'; b.textContent='Copiar';
+  box.appendChild(el); box.appendChild(b); item.appendChild(box);
+  if(p.a){ item.appendChild(linha(p.a, null)); }
+  if(!p.l && !p.a && p.topo!=='1'){ document.body.className='centro'; }
+  item.className='ok';
   function pelaSelecao(){
     var s=document.createElement('span');
     s.textContent=texto;
