@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Copiar</title>
+<style>
+html,body{margin:0;padding:0;height:100%;background:transparent}
+body{display:flex;align-items:center;font-family:ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;-webkit-text-size-adjust:100%}
+.row{flex:1;min-width:0;display:none;align-items:center;gap:8px;box-sizing:border-box;height:42px;margin:0 1px;padding:0 5px 0 12px;background:#f7f6f3;border:1px solid rgba(55,53,47,.09);border-radius:6px}
+.row.ok{display:flex}
+.t{flex:1;min-width:0;font-size:13.5px;line-height:1.4;font-family:SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;color:#37352f;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;-webkit-user-select:all;user-select:all}
+button{flex:none;height:30px;padding:0 13px;font-family:inherit;font-size:13px;font-weight:500;line-height:1;color:#37352f;background:#fff;border:1px solid rgba(55,53,47,.16);border-radius:5px;cursor:pointer;-webkit-appearance:none;appearance:none;-webkit-tap-highlight-color:transparent}
+button:hover{background:#fbfbfa}
+button:active{background:#efefed}
+@media (prefers-color-scheme:dark){
+.row{background:#252525;border-color:rgba(255,255,255,.08)}
+.t{color:rgba(255,255,255,.86)}
+button{color:rgba(255,255,255,.86);background:#2f2f2f;border-color:rgba(255,255,255,.14)}
+button:hover{background:#363636}
+button:active{background:#3d3d3d}
+}
+</style>
+</head>
+<body>
+<div class="row" id="row"><span class="t" id="t"></span><button type="button" id="b">Copiar</button></div>
+<script>
+(function(){
+  function ler(){
+    var h=location.hash.replace(/^#/,''), q=location.search.replace(/^\?/,'');
+    var fontes=[h,q];
+    for(var i=0;i<fontes.length;i++){
+      var partes=fontes[i].split('&');
+      for(var j=0;j<partes.length;j++){
+        if(partes[j].indexOf('t=')===0){
+          try{return decodeURIComponent(partes[j].slice(2).replace(/\+/g,'%20'))}catch(e){return ''}
+        }
+      }
+    }
+    return '';
+  }
+  var texto=ler(), row=document.getElementById('row'), el=document.getElementById('t'), b=document.getElementById('b'), timer;
+  if(!texto){return}
+  el.textContent=texto; el.title=texto; row.className='row ok';
+  function pelaSelecao(){
+    var s=document.createElement('span');
+    s.textContent=texto;
+    s.style.cssText='position:fixed;top:0;left:0;white-space:pre;-webkit-user-select:text;user-select:text;opacity:0;font-size:16px';
+    document.body.appendChild(s);
+    var r=document.createRange(); r.selectNodeContents(s);
+    var g=window.getSelection(); g.removeAllRanges(); g.addRange(r);
+    var ok=false; try{ok=document.execCommand('copy')}catch(e){}
+    g.removeAllRanges(); document.body.removeChild(s);
+    return ok;
+  }
+  function aviso(ok){
+    clearTimeout(timer);
+    b.textContent=ok?'Copiado':'Segure e copie';
+    if(!ok){var r=document.createRange(); r.selectNodeContents(el); var g=window.getSelection(); g.removeAllRanges(); g.addRange(r);}
+    timer=setTimeout(function(){b.textContent='Copiar'},1600);
+  }
+  b.addEventListener('click',function(){
+    if(pelaSelecao()){aviso(true);return}
+    if(navigator.clipboard&&navigator.clipboard.writeText){
+      navigator.clipboard.writeText(texto).then(function(){aviso(true)},function(){aviso(false)});
+    }else{aviso(false)}
+  });
+})();
+</script>
+</body>
+</html>
